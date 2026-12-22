@@ -12,14 +12,15 @@
       return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, range: XLSX.utils.encode_range(rg) }); };
     const di = rows('DEFINE ITEM'), hd = di[0].map(x => String(x || '').trim());
     const ci = n => { const i = hd.indexOf(n); if (i < 0) throw new Error("DEFINE ITEM lacks column '" + n + "'"); return i; };
-    const gI = ci('Group'), nI = ci('Item Name (Data Sheet)'), uI = ci('Unit');
-    const items = [], units = [];
+    const gI = ci('Group'), nI = ci('Item Name (Data Sheet)'), uI = ci('Unit'), cI = hd.indexOf('One Month Consumption');
+    const items = [], units = [], cons = [];
     let groups = {};
     di.slice(1).filter(r => r[nI] != null && String(r[nI]).trim() !== '').forEach((r, i) => {
-      items.push(String(r[nI]).trim()); units.push(String(r[uI] ?? '').trim());
+      items.push(String(r[nI]).trim()); units.push(String(r[uI] ?? '').trim()); cons.push(cI < 0 ? 0 : num(r[cI]));
       const g = String(r[gI] ?? '').trim(); (groups[g] = groups[g] || []).push(i);
     });
-    const out = { groups, items, units, src: {} }, n = items.length, warnings = [];
+    const out = { groups, items, units, cons, src: {} }, n = items.length, warnings = [];
+    if (cI < 0) warnings.push("DEFINE ITEM has no 'One Month Consumption' column - low-stock highlighting is off.");
     for (const s of ['Stock', 'ERDA', 'RDSS']) {
       const r = rows(s);
       if ((r[0] || []).length < 4 + n) throw new Error(`Sheet '${s}' has ${(r[0] || []).length - 4} item columns, expected ${n}`);
@@ -39,13 +40,30 @@
       const cp = rows('Corp'), g = (r, c) => { const v = (cp[r] || [])[c]; return v === undefined ? null : v; };
       const isNa = v => v == null || v === '';
       const blocks = [];
-      for (const c0 of [1, 4, 7, 10]) {
-        let cur = null;
-        for (let r = 2; r < cp.length; r++) {
-          const nm = g(r, c0), v = g(r, c0 + 1);
-          if (isNa(nm)) continue;
-          if (isNa(v)) { cur = [String(nm).trim(), []]; blocks.push(cur); }
-          else if (cur) cur[1].push(String(nm).trim());
+      const ncol = Math.max(...cp.map(r => r.length));
+      if (cp.some(r => r.some(v => typeof v === 'string' && v.trim() === 'Item Name'))) {
+        // layout: groups stacked in column triples (name, unit, qty); a title row is followed by an 'Item Name' header row
+        for (let c0 = 0; c0 + 2 < ncol; c0 += 4) {
+          let cur = null;
+          for (let r = 0; r < cp.length; r++) {
+            const nm = g(r, c0), u = g(r, c0 + 1);
+            if (isNa(nm)) continue;
+            const t = String(nm).trim();
+            if (t === 'Item Name') continue;
+            if (isNa(u)) { if (String(g(r + 1, c0) ?? '').trim() === 'Item Name') { cur = [t, []]; blocks.push(cur); } continue; }
+            if (cur) cur[1].push(t);
+          }
+        }
+      } else {
+        // older layout: title row has no value, item rows have a value
+        for (const c0 of [1, 4, 7, 10]) {
+          let cur = null;
+          for (let r = 2; r < cp.length; r++) {
+            const nm = g(r, c0), v = g(r, c0 + 1);
+            if (isNa(nm)) continue;
+            if (isNa(v)) { cur = [String(nm).trim(), []]; blocks.push(cur); }
+            else if (cur) cur[1].push(String(nm).trim());
+          }
         }
       }
       const idx = {}; items.forEach((nm, i) => { idx[norm(nm)] = i; });
