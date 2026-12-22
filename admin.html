@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Admin</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14182b;--mut:#6b7392;--line:#e4e8f3;--a:#5b5bf0;--ok:#0f9d6b;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1020;--card:#161a30;--ink:#eef0ff;--mut:#9aa3c7;--line:#262c4a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,"Segoe UI",sans-serif;display:flex;justify-content:center;padding:24px}
+.w{width:100%;max-width:760px}.hero{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#06b6d4);color:#fff;border-radius:20px;padding:22px 26px;margin-bottom:16px}
+.hero h1{margin:0;font-size:23px}.hero p{margin:4px 0 0;opacity:.88}
+.c{background:var(--card);border-radius:18px;padding:22px;box-shadow:0 8px 28px rgba(40,50,110,.09);margin-bottom:16px}
+h3{margin:0 0 12px;font-size:17px}label{display:block;color:var(--mut);font-size:12px;font-weight:700;margin:12px 0 4px}
+input[type=text],input[type=password]{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{background:var(--a);color:#fff;border:0;padding:10px 18px;border-radius:12px;font:600 14px inherit;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+button.g{background:var(--line);color:var(--ink)}button.d{background:#dc262622;color:var(--bad)}button.s{padding:6px 12px;font-size:13px}
+.drop{border:2px dashed var(--a);border-radius:16px;padding:30px 16px;text-align:center;cursor:pointer;color:var(--mut)}.drop.on{background:color-mix(in srgb,var(--a) 10%,transparent)}.drop b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}.chk{display:flex;gap:8px;align-items:center;color:var(--mut);margin-top:10px}
+.msg{margin-top:12px;padding:10px 14px;border-radius:12px;display:none;white-space:pre-wrap}.msg.ok{display:block;background:#0f9d6b22;color:var(--ok)}.msg.bad{display:block;background:#dc262622;color:var(--bad)}.msg.info{display:block;background:var(--bg);color:var(--mut)}
+small,.mut{color:var(--mut)}table{width:100%;border-collapse:collapse}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-size:12px;color:var(--mut)}td:last-child{text-align:right;white-space:nowrap}
+.cred{background:var(--bg);border:1px dashed var(--a);border-radius:12px;padding:12px 14px;margin-top:12px;font-family:ui-monospace,Consolas,monospace;font-size:14px;white-space:pre-wrap;word-break:break-all}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--line)}.tabs button.on{background:var(--a);color:#fff;border-color:var(--a)}
+</style></head><body><div class="w">
+<div class="hero"><h1>🔐 Dashboard Admin</h1><p>Create logins for viewers and publish new stock data. Everything is encrypted in your browser before it reaches GitHub.</p></div>
+
+<div class="c" id="s1"><h3>1. Connect to GitHub</h3>
+<div class="two"><div><label>Repository (owner/name)</label><input type="text" id="repo" placeholder="your-username/stock-dashboard"></div>
+<div><label>GitHub access token</label><input type="password" id="tok" placeholder="github_pat_…" autocomplete="off"></div></div>
+<div class="chk"><input type="checkbox" id="rem"><span>Remember token on this device (only on your own computer)</span></div>
+<div class="row"><button id="b1">Connect</button></div><div class="msg" id="m1"></div></div>
+
+<div class="c" id="s2" style="display:none"><h3 id="s2t">2. Admin password</h3><p class="mut" id="s2p" style="margin-top:0"></p>
+<label>Admin password</label><input type="password" id="ap" autocomplete="current-password">
+<div id="apw2" style="display:none"><label>Repeat admin password</label><input type="password" id="ap2" autocomplete="new-password"></div>
+<div class="row"><button id="b2">Continue</button></div><div class="msg" id="m2"></div></div>
+
+<div id="panel" style="display:none">
+<div class="tabs"><button class="on" data-t="users">👥 Viewer logins</button><button data-t="data">📊 Stock data</button><button data-t="set">⚙️ Settings</button></div>
+
+<div class="c" data-p="users"><h3>Add a viewer login</h3>
+<div class="two"><div><label>Username</label><input type="text" id="nu" autocomplete="off" placeholder="e.g. rajesh.patel"></div>
+<div><label>Password</label><input type="text" id="np" autocomplete="off" placeholder="min 8 characters"></div></div>
+<div class="row"><button id="gen" class="g">🎲 Generate password</button><button id="add">Create login</button></div>
+<div class="msg" id="m3"></div><div class="cred" id="cred" style="display:none"></div><div class="row" id="credrow" style="display:none"><button class="g s" id="copy">📋 Copy details</button></div></div>
+<div class="c" data-p="users"><h3>Existing logins <small id="cnt"></small></h3><table id="ut"></table><div class="msg" id="m4"></div></div>
+
+<div class="c" data-p="data" style="display:none"><h3>Publish new stock data</h3>
+<p class="mut" style="margin-top:0" id="cur">Current data: …</p>
+<div class="drop" id="drop"><b>📂 Drop the Excel file here or click to choose</b>.xlsx / .xlsm with sheets Stock, ERDA, RDSS, DEFINE ITEM (and Corp)</div>
+<input type="file" id="file" accept=".xlsx,.xlsm" hidden><div class="msg" id="m5"></div>
+<p class="mut" style="margin-bottom:0"><small>The Excel file is read inside your browser. Only the encrypted result is sent to GitHub; the workbook itself is never stored online.</small></p></div>
+
+<div class="c" data-p="set" style="display:none"><h3>Site address for viewers</h3><div class="cred" id="url"></div>
+<div class="row"><button class="g s" id="cu">📋 Copy</button></div></div>
+<div class="c" data-p="set" style="display:none"><h3>Change admin password</h3>
+<div class="two"><div><label>New admin password</label><input type="password" id="cp1" autocomplete="new-password"></div><div><label>Repeat</label><input type="password" id="cp2" autocomplete="new-password"></div></div>
+<div class="row"><button id="chg">Change password</button><button class="g" id="lock">Lock admin</button></div><div class="msg" id="m6"></div></div>
+</div></div>
+
+<script src="lib.js"></script><script src="xlsx.full.min.js"></script><script src="build.js"></script>
+<script>
+const $=i=>document.getElementById(i),API='https://api.github.com';
+const say=(id,t,k)=>{const m=$(id);m.className='msg '+(k||'info');m.textContent=t;if(!t)m.style.display='none'};
+let repo='',tok='',branch='main',vault=null,vsha=null,USERS=null;   // vault = {K, users:{id:{name,W,salt,created}}, ...}
+const URLS=()=>location.href.replace(/admin\.html.*$/,'');
+const gh=(p,o={})=>fetch(API+p,{...o,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+tok,'X-GitHub-Api-Version':'2022-11-28',...(o.headers||{})}});
+async function getFile(path){const r=await gh(`/repos/${repo}/contents/${path}?ref=${branch}`);if(r.status==404)return null;if(!r.ok)throw new Error('GitHub error '+r.status+' reading '+path);
+ const j=await r.json();return JSON.parse(atob(j.content.replace(/\s/g,'')))}
+async function putFile(path,obj,msg){let sha;const r=await gh(`/repos/${repo}/contents/${path}?ref=${branch}`);if(r.ok)sha=(await r.json()).sha;else if(r.status!=404)throw new Error('GitHub error '+r.status);
+ const w=await gh(`/repos/${repo}/contents/${path}`,{method:'PUT',body:JSON.stringify({message:msg,content:btoa(JSON.stringify(obj)),branch,...(sha?{sha}:{})})});
+ if(!w.ok){const e=await w.json().catch(()=>({}));throw new Error('Could not save '+path+' ('+w.status+'): '+(e.message||''))}}
+const strong=(p,min)=>p.length>=min;
+// ---------- step 1 ----------
+(()=>{const m=/^(.+)\.github\.io$/.exec(location.hostname),seg=location.pathname.split('/').filter(Boolean)[0];
+ $('repo').value=localStorage.getItem('gh_repo')||(m&&seg&&!/\.html$/.test(seg)?m[1]+'/'+seg:'');
+ const t=localStorage.getItem('gh_tok')||sessionStorage.getItem('gh_tok');if(t){$('tok').value=t;$('rem').checked=!!localStorage.getItem('gh_tok')}})();
+$('b1').onclick=async()=>{repo=$('repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');tok=$('tok').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok)return say('m1','Enter the repository as owner/name and paste your token.','bad');
+ say('m1','Checking…');let r;try{r=await gh('/repos/'+repo)}catch(e){return say('m1','Cannot reach GitHub: '+e.message,'bad')}
+ if(r.status==401)return say('m1','Token not accepted. Create a new one (see README).','bad');if(r.status==404)return say('m1','Repository not found, or the token has no access to it.','bad');
+ const d=await r.json();if(!d.permissions||!d.permissions.push)return say('m1','This token cannot write to the repository. Give it Contents: Read and write.','bad');
+ branch=d.default_branch||'main';localStorage.setItem('gh_repo',repo);localStorage.removeItem('gh_tok');sessionStorage.removeItem('gh_tok');($('rem').checked?localStorage:sessionStorage).setItem('gh_tok',tok);
+ try{USERS=await getFile('users.json');vault=null;var vf=await getFile('vault.json')}catch(e){return say('m1',e.message,'bad')}
+ window._vf=vf;$('s1').style.display='none';$('s2').style.display='';
+ if(vf&&USERS){$('s2t').textContent='2. Admin password';$('s2p').textContent='Enter your admin password to unlock the admin tools.';$('apw2').style.display='none'}
+ else{$('s2t').textContent='2. First-time setup – create your admin password';$('s2p').innerHTML='This password protects everything. <b>If you forget it, it cannot be recovered</b> – you would have to start over. Use at least 12 characters.';$('apw2').style.display=''}
+ $('ap').focus()};
+// ---------- step 2: setup or unlock ----------
+$('b2').onclick=async()=>{const pw=$('ap').value,setup=!(window._vf&&USERS);$('b2').disabled=true;
+ try{
+  if(setup){if(!strong(pw,12))throw new Error('Admin password must be at least 12 characters.');if(pw!==$('ap2').value)throw new Error('The two passwords do not match.');
+   say('m2','Creating encryption keys… (a few seconds)');
+   const K=SD.rnd(32),salt=SD.rnd(16),sid=SD.b64(SD.rnd(12));
+   vault={K:SD.b64(K),sid,iter:SD.ITER,users:{}};await saveVault(pw,salt);
+   await putFile('users.json',{v:1,iter:SD.ITER,sid,users:{}},'Admin setup: users');USERS={v:1,iter:SD.ITER,sid,users:{}};
+   await putFile('.nojekyll',{},'Add .nojekyll').catch(()=>{});
+  }else{say('m2','Unlocking…');const f=window._vf;
+   try{vault=await SD.unsealJSON(await SD.pbkdf(pw,SD.unb64(f.salt),f.iter),f)}catch(_){throw new Error('Wrong admin password.')}
+   window._salt=SD.unb64(f.salt)}
+  window._apw=pw;say('m2','');$('s2').style.display='none';$('panel').style.display='';renderAll();
+ }catch(e){say('m2',e.message,'bad')}$('b2').disabled=false};
+$('ap').onkeydown=$('ap2').onkeydown=e=>{if(e.key=='Enter')$('b2').click()};
+async function saveVault(pw,salt){salt=salt||window._salt||SD.rnd(16);window._salt=salt;
+ const key=await SD.pbkdf(pw,salt,SD.ITER);const s=await SD.sealJSON(key,vault);
+ await putFile('vault.json',{v:1,iter:SD.ITER,salt:SD.b64(salt),...s},'Update admin vault')}
+// ---------- users ----------
+const kRaw=()=>SD.unb64(vault.K);
+function renderAll(){const us=Object.entries(vault.users).sort((a,b)=>a[1].name.localeCompare(b[1].name));
+ $('cnt').textContent='('+us.length+')';
+ $('ut').innerHTML=us.length?'<tr><th>Username</th><th>Created</th><th></th></tr>'+us.map(([id,u])=>`<tr><td><b>${esc(u.name)}</b></td><td class="mut">${esc(u.created)}</td><td><button class="g s" data-r="${id}">Reset password</button> <button class="d s" data-x="${id}">Remove</button></td></tr>`).join(''):'<tr><td class="mut">No viewer logins yet. Create the first one above.</td></tr>';
+ $('url').textContent=URLS();refreshCur()}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+function genPw(){const A='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';const r=SD.rnd(14);return[...r].map(x=>A[x%A.length]).join('')}
+$('gen').onclick=()=>{$('np').value=genPw()};
+async function wrapFor(name,pw){const salt=SD.rnd(16),W=await SD.pbkdf(pw,salt,SD.ITER);return{salt,W,entry:{salt:SD.b64(salt),...(await SD.seal(W,kRaw()))}}}
+function showCred(name,pw,what){const t=`Dashboard: ${URLS()}\nUsername: ${name}\nPassword: ${pw}`;$('cred').textContent=t;$('cred').style.display='';$('credrow').style.display='';say('m3',what+' Share these details privately – the password is not stored anywhere readable.','ok')}
+$('copy').onclick=()=>navigator.clipboard.writeText($('cred').textContent).then(()=>{$('copy').textContent='✅ Copied';setTimeout(()=>$('copy').textContent='📋 Copy details',1500)});
+$('cu').onclick=()=>navigator.clipboard.writeText(URLS());
+$('add').onclick=async()=>{const name=$('nu').value.trim(),pw=$('np').value;$('add').disabled=true;$('cred').style.display=$('credrow').style.display='none';
+ try{if(!/^[A-Za-z0-9._@-]{3,40}$/.test(name))throw new Error('Username: 3–40 characters, letters, numbers and . _ @ - only.');
+  if(!strong(pw,8))throw new Error('Password must be at least 8 characters (use Generate for a strong one).');
+  const id=await SD.userId(vault.sid,name);if(vault.users[id])throw new Error('That username already exists. Use "Reset password" in the list.');
+  say('m3','Creating login…');const w=await wrapFor(name,pw);
+  vault.users[id]={name,created:today(),salt:SD.b64(w.salt),W:SD.b64(w.W)};USERS.users[id]=w.entry;
+  await saveVault(window._apw);await putFile('users.json',USERS,'Add viewer login');
+  showCred(name,pw,'✅ Login created. It works after GitHub finishes publishing (about a minute).');$('nu').value=$('np').value='';renderAll();
+ }catch(e){say('m3',e.message,'bad')}$('add').disabled=false};
+$('ut').onclick=async e=>{const r=e.target.closest('[data-r]'),x=e.target.closest('[data-x]');
+ if(r){const id=r.dataset.r,u=vault.users[id],pw=genPw();if(!confirm(`Reset password for "${u.name}"? A new password will be generated.`))return;
+  try{say('m4','Working…');const w=await wrapFor(u.name,pw);vault.users[id]={...u,salt:SD.b64(w.salt),W:SD.b64(w.W)};USERS.users[id]=w.entry;
+   await saveVault(window._apw);await putFile('users.json',USERS,'Reset viewer password');say('m4','');$('nu').value='';showCred(u.name,pw,'✅ Password reset.');window.scrollTo(0,0)}catch(err){say('m4',err.message,'bad')}}
+ if(x){const id=x.dataset.x,u=vault.users[id];if(!confirm(`Remove "${u.name}"? Their access is revoked and the data is re-encrypted with a new key.`))return;
+  try{say('m4','Removing and re-encrypting…');const old=await getFile('data.enc.json');let plain=null;if(old)plain=await SD.unsealJSON(kRaw(),old);
+   const K2=SD.rnd(32);delete vault.users[id];delete USERS.users[id];vault.K=SD.b64(K2);
+   for(const [uid,v] of Object.entries(vault.users))USERS.users[uid]={salt:v.salt,...(await SD.seal(SD.unb64(v.W),K2))};
+   await saveVault(window._apw);await putFile('users.json',USERS,'Remove viewer login');
+   if(plain)await putFile('data.enc.json',{v:1,ver:Date.now(),...(await SD.sealJSON(K2,plain))},'Re-encrypt data');
+   say('m4','✅ Removed. Their access stops once GitHub finishes publishing (about a minute).','ok');renderAll()}catch(err){say('m4',err.message,'bad')}}};
+// ---------- data ----------
+async function refreshCur(){try{const d=await getFile('data.enc.json');if(!d)return $('cur').textContent='Current data: none published yet.';
+ const p=await SD.unsealJSON(kRaw(),d);$('cur').textContent='Current data: '+p.label+' · published '+new Date(d.ver).toLocaleString()}catch(e){$('cur').textContent='Current data: (could not read)'}}
+async function up(f){if(!f)return;if(!/\.xls[xm]$/i.test(f.name))return say('m5','Please choose an .xlsx or .xlsm file.','bad');
+ try{say('m5','Reading '+f.name+' …');const res=StockBuild.buildData(XLSX,await f.arrayBuffer());const d=res.data;
+  say('m5','Encrypting and uploading …');const s=await SD.sealJSON(kRaw(),{label:res.label,data:d});
+  await putFile('data.enc.json',{v:1,ver:Date.now(),...s},'Update stock data');
+  say('m5',`✅ Published "${res.label}": ${new Set(d.src.Stock.map(r=>r[0])).size} circles, ${d.src.Stock.length} stores, ${d.items.length} items, ${Object.keys(d.groups).length-1} groups. Viewers see it about a minute after GitHub finishes publishing.`+(res.warnings.length?'\n⚠ '+res.warnings.join('\n⚠ '):''),'ok');refreshCur()
+ }catch(e){say('m5','❌ '+e.message,'bad')}}
+$('drop').onclick=()=>$('file').click();$('file').onchange=e=>{up(e.target.files[0]);e.target.value=''};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};$('drop').ondragleave=()=>$('drop').classList.remove('on');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');up(e.dataTransfer.files[0])};
+// ---------- settings / tabs ----------
+$('chg').onclick=async()=>{const a=$('cp1').value;try{if(!strong(a,12))throw new Error('At least 12 characters.');if(a!==$('cp2').value)throw new Error('Passwords do not match.');
+ await saveVault(a,SD.rnd(16));window._apw=a;$('cp1').value=$('cp2').value='';say('m6','✅ Admin password changed.','ok')}catch(e){say('m6',e.message,'bad')}};
+$('lock').onclick=()=>location.reload();
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x==b));
+ document.querySelectorAll('[data-p]').forEach(p=>p.style.display=p.dataset.p==b.dataset.t?'':'none')};
+</script></body></html>
