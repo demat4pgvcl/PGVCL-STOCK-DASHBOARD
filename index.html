@@ -102,6 +102,8 @@ td.fx.low{background:color-mix(in srgb,#ef4444 16%,var(--card))}
  #tb td.tt{order:1;position:static;box-shadow:none;background:color-mix(in srgb,var(--a) 8%,var(--card));border-radius:8px;padding:7px 10px;margin:2px 0 6px}
  #tb td.z{display:none}
  #tb td.fx.low{background:color-mix(in srgb,#ef4444 16%,var(--card));border-radius:8px;padding:7px 10px;margin-bottom:6px;border-bottom:0}
+ #tb td[data-c]{cursor:pointer;-webkit-tap-highlight-color:rgba(208,20,106,.15)}
+ #tb td[data-c]::before{content:attr(data-l) " ▸";color:var(--a);font-weight:700;text-decoration:underline;text-underline-offset:3px}
  .ft{margin-top:10px}
  html,body{overflow-x:hidden}
 }
@@ -189,15 +191,16 @@ function table(){
  if(hz)rows=rows.filter(r=>r.t>0);
  if(sort!==null)rows=[...rows].sort((a,b)=>((sort==cols.length?a.t-b.t:a.v[sort]-b.v[sort]))*(asc?1:-1));
  $('t3').innerHTML=sel?`<button class="bk" id="bk">← All circles</button> ${sel} Circle · Division wise · ${cat} <span>(${cols.length} divisions · ${rows.length} items)</span>`
-  :`Circle wise · ${cat} <span>· click a circle name to see its division wise stock (${rows.length} items)</span>`;
+  :`Circle wise · ${cat} <span>· tap or click a circle name to see its division wise stock (${rows.length} items)</span>`;
  const sw=k=>'';
  $('tb').innerHTML='<thead><tr><th class="fx">Item</th>'+cols.map((c,k)=>`<th>${c.circle?`<span class="cl" data-c="${c.circle}">${c.label}</span>`:c.label}<br><small>${c.sub||''}</small></th>`).join('')
   +`<th class="tt">${sel?'Total · '+sel+' Circle':'Grand Total'}</th></tr></thead><tbody>`
-  +rows.map(r=>`<tr><td class="fx${isLow(r.j,all.reduce((s,x)=>s+V(x,r.j),0))?' low':''}">${D.items[r.j]}<small>${D.units[r.j]}</small></td>`+r.v.map((v,k)=>v?`<td data-l="${cols[k].label}">${f(v)}</td>`:'<td class="z">–</td>').join('')+`<td class="tt" data-l="${sel?'Total':'Grand Total'}">${f(r.t)}</td></tr>`).join('')+'</tbody>';
+  +rows.map(r=>`<tr><td class="fx${isLow(r.j,all.reduce((s,x)=>s+V(x,r.j),0))?' low':''}">${D.items[r.j]}<small>${D.units[r.j]}</small></td>`+r.v.map((v,k)=>v?`<td data-l="${cols[k].label}"${cols[k].circle?` data-c="${cols[k].circle}"`:''}>${f(v)}</td>`:'<td class="z">–</td>').join('')+`<td class="tt" data-l="${sel?'Total':'Grand Total'}">${f(r.t)}</td></tr>`).join('')+'</tbody>';
  $('cs').innerHTML='<option value="">All circles</option>'+Object.keys(cm).map(n=>`<option value="${n}"${n===sel?' selected':''}>${n} Circle</option>`).join('');
 }
 $('tb').onclick=e=>{
  const s=e.target.closest('.so');if(s){const k=+s.dataset.s;asc=sort===k?!asc:false;sort=k;table();return}
+ const tc=e.target.closest('td[data-c]');if(tc&&matchMedia('(max-width:700px)').matches){sel=tc.dataset.c;sort=null;table();$('t3').scrollIntoView({behavior:'smooth',block:'start'});return}
  const c=e.target.closest('.cl');if(c){sel=c.dataset.c;sort=null;table();$('t3').scrollIntoView({behavior:'smooth',block:'start'})}};
 $('t3').onclick=e=>{if(e.target.closest('#bk')){sel=null;sort=null;table()}};
 $('hz').onchange=table;
