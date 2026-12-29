@@ -70,6 +70,9 @@ td.fx.low{background:color-mix(in srgb,#ef4444 16%,var(--card))}
 .lg{margin-left:12px;font-size:12px;font-weight:500;color:var(--mut)}.lg i{display:inline-block;width:13px;height:13px;border-radius:4px;background:color-mix(in srgb,#ef4444 28%,var(--card));vertical-align:-2px;margin-right:5px}
 .ih{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.ih h3{margin:0}.ih .hzl{white-space:nowrap;font-size:13.5px;padding-top:2px}
 .brand{display:flex;align-items:center;gap:16px}.logo{width:66px;height:66px;object-fit:contain;background:#fff;border-radius:16px;padding:5px;box-shadow:0 4px 14px rgba(0,0,0,.2);flex:none}
+.seg button.sbtn::before{content:"⚠ "}.seg button.sbtn.on{background:#fff;color:#dc2626}
+.r.nb.sh{grid-template-columns:1fr auto}.v .of{color:var(--mut);font-weight:500}.empty{padding:34px 10px;text-align:center;color:var(--mut);font-size:15px}
+td.xc,th.xh{color:var(--ink)}td.sb{color:#dc2626;font-weight:800}th.xh{font-size:12.5px}
 
 .lo{background:rgba(255,255,255,.2);color:#fff;border:0;padding:9px 16px;border-radius:12px;font:600 13px inherit;cursor:pointer}.lo:hover{background:rgba(255,255,255,.32)}
 #login{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px;background:var(--hero);margin:-18px}
@@ -83,7 +86,8 @@ td.fx.low{background:color-mix(in srgb,#ef4444 16%,var(--card))}
 @media(max-width:700px){
  .w{padding:10px}
  .hero{padding:18px 16px;border-radius:18px;gap:10px}.logo{width:50px;height:50px;border-radius:13px}.brand{gap:12px}.hero h1{font-size:19px}.hero p{font-size:13px}
- .seg button{padding:7px 11px;font-size:12.5px}
+ .seg{flex-wrap:wrap}.seg button{padding:7px 11px;font-size:12.5px}
+ #tb td.xc{order:2}
  .chips{flex-wrap:nowrap;overflow-x:auto;margin:14px -10px;padding:2px 10px 8px;scrollbar-width:none}
  .chips::-webkit-scrollbar{display:none}.chips button{flex:none;padding:9px 15px}
  .c{padding:14px;border-radius:16px}.c h3{font-size:16px}
@@ -154,24 +158,25 @@ boot();
 </script>
 <script>
 function startDashboard(DATA,LABEL){let D=DATA;const UPD=LABEL;
-const SRC={Stock:'Stock',ERDA:'ERDA (Under Testing)',RDSS:'RDSS'};
+const SRC={Stock:'Stock',ERDA:'ERDA (Under Testing)',RDSS:'RDSS',Short:'Shortage Items'};
 const names=Object.keys(D.groups);
-let src='Stock',cat=names[0],item=null,sort=null,asc=false,open=new Set();
+let src='Stock',short=false,cat=names[0],item=null,sort=null,asc=false,open=new Set();
 const f=n=>n>=1e5?(n/1e5).toFixed(2)+' L':n>=1000?Math.round(n).toLocaleString('en-IN'):(Math.round(n*10)/10).toString();
 const $=id=>document.getElementById(id);
 const V=(r,j)=>r[2+j];
 const isLow=(j,v)=>src==='Stock'&&D.cons&&D.cons[j]>0&&v<D.cons[j];
 const lowTip=(j,v)=>isLow(j,v)?` title="Stock ${f(v)} is below one month consumption (${f(D.cons[j])})"`:'';
-function mk(id,arr,cur,fn){$(id).innerHTML=arr.map(a=>`<button class="${a==cur?'on':''}" data-v="${a}">${id=='src'?SRC[a]:a}</button>`).join('');$(id).onclick=e=>{if(e.target.dataset.v){fn(e.target.dataset.v)}}}
+function mk(id,arr,cur,fn){$(id).innerHTML=arr.map(a=>`<button class="${a==cur?'on':''}${a==='Short'?' sbtn':''}" data-v="${a}">${id=='src'?SRC[a]:a}</button>`).join('');$(id).onclick=e=>{if(e.target.dataset.v){fn(e.target.dataset.v)}}}
 function render(){
- mk('src',Object.keys(SRC),src,v=>{src=v;render()});mk('cats',names,cat,v=>{cat=v;item=null;sort=null;render()});
+ mk('src',Object.keys(SRC),short?'Short':src,v=>{if(v==='Short'){short=true;src='Stock';cat=names[0];item=null}else{short=false;src=v}render()});mk('cats',names,cat,v=>{cat=v;item=null;sort=null;render()});
  const its=D.groups[cat],rows=D.src[src];
  const tot=its.map(j=>rows.reduce((s,r)=>s+V(r,j),0));
- const vis=$('hz2').checked?its.filter((j,i)=>tot[i]>0):its;
+ const keep=(j,v)=>(!$('hz2').checked||v>0)&&(!short||isLow(j,v));
+ const vis=its.filter((j,i)=>keep(j,tot[i]));
  if(item===null||!vis.includes(item))item=vis.length?vis[0]:its[0];
  const mx=Math.max(...tot,1);
- $('t1').innerHTML=`${cat} <span>· total by item (click to select)</span>`+(src==='Stock'&&D.cons&&D.cons.some(x=>x>0)?'<span class="lg"><i></i>Stock below one month consumption</span>':'');
- $('itemBars').innerHTML=(vis.length?its.map((j,i)=>[j,tot[i]]).filter(([j,v])=>!$('hz2').checked||v>0):[]).map(([j,v])=>`<div class="r nb${isLow(j,v)?' low':''}"${lowTip(j,v)} style="cursor:pointer;${j==item?'font-weight:700':''}" data-i="${j}"><div class="n" title="${D.items[j]} (${D.units[j]})">${D.items[j]}${true?' <small>('+D.units[j]+')</small>':''}</div>${true?'':`<div class="t"><div style="width:${v/mx*100}%"></div></div>`}<div class="v">${f(v)}</div></div>`).join('');
+ $('t1').innerHTML=short?`${cat==='All Items'?'':cat+' · '}Shortage items <span>· stock below one month consumption · ${vis.length} item${vis.length==1?'':'s'}</span>`:`${cat} <span>· total by item (click to select)</span>`+(src==='Stock'&&D.cons&&D.cons.some(x=>x>0)?'<span class="lg"><i></i>Stock below one month consumption</span>':'');
+ $('itemBars').innerHTML=its.map((j,i)=>[j,tot[i]]).filter(([j,v])=>keep(j,v)).map(([j,v])=>`<div class="r nb${short?' sh':''}${isLow(j,v)?' low':''}"${lowTip(j,v)} style="cursor:pointer;${j==item?'font-weight:700':''}" data-i="${j}"><div class="n" title="${D.items[j]} (${D.units[j]})">${D.items[j]}${true?' <small>('+D.units[j]+')</small>':''}</div>${true?'':`<div class="t"><div style="width:${v/mx*100}%"></div></div>`}<div class="v">${f(v)}${short?`<small class="of"> / ${f(D.cons[j])}</small>`:''}</div></div>`).join('')||`<div class="empty">✅ No items are below one month consumption${cat==='All Items'?'':' in this group'}.</div>`;
  $('itemBars').onclick=e=>{const r=e.target.closest('.r');if(r){item=+r.dataset.i;render()}};
  const cm={};rows.forEach(r=>cm[r[0]]=(cm[r[0]]||0)+V(r,item));
  const ce=Object.entries(cm).sort((a,b)=>b[1]-a[1]),cx=Math.max(ce[0][1],1);
@@ -189,13 +194,16 @@ function table(){
  let rows=its.map(j=>{const v=cols.map(c=>c.val(j));return{j,v,t:v.reduce((a,b)=>a+b,0)}});
  if(q)rows=rows.filter(r=>D.items[r.j].toLowerCase().includes(q));
  if(hz)rows=rows.filter(r=>r.t>0);
+ const ovt=j=>all.reduce((s,x)=>s+V(x,j),0);
+ if(short)rows=rows.filter(r=>isLow(r.j,ovt(r.j)));
+ const ex=short?[...(sel?[['All-circle stock',j=>ovt(j)]]:[]),['One month consumption',j=>D.cons[j]],['Short by',j=>D.cons[j]-ovt(j)]]:[];
  if(sort!==null)rows=[...rows].sort((a,b)=>((sort==cols.length?a.t-b.t:a.v[sort]-b.v[sort]))*(asc?1:-1));
- $('t3').innerHTML=sel?`<button class="bk" id="bk">← All circles</button> ${sel} Circle · Division wise · ${cat} <span>(${cols.length} divisions · ${rows.length} items)</span>`
-  :`Circle wise · ${cat} <span>· tap or click a circle name to see its division wise stock (${rows.length} items)</span>`;
+ $('t3').innerHTML=sel?`<button class="bk" id="bk">← All circles</button> ${sel} Circle · Division wise · ${cat}${short?' · Shortage items':''} <span>(${cols.length} divisions · ${rows.length} items)</span>`
+  :`Circle wise · ${cat}${short?' · Shortage items':''} <span>· tap or click a circle name to see its division wise stock (${rows.length} items)</span>`;
  const sw=k=>'';
  $('tb').innerHTML='<thead><tr><th class="fx">Item</th>'+cols.map((c,k)=>`<th>${c.circle?`<span class="cl" data-c="${c.circle}">${c.label}</span>`:c.label}<br><small>${c.sub||''}</small></th>`).join('')
-  +`<th class="tt">${sel?'Total · '+sel+' Circle':'Grand Total'}</th></tr></thead><tbody>`
-  +rows.map(r=>`<tr><td class="fx${isLow(r.j,all.reduce((s,x)=>s+V(x,r.j),0))?' low':''}">${D.items[r.j]}<small>${D.units[r.j]}</small></td>`+r.v.map((v,k)=>v?`<td data-l="${cols[k].label}"${cols[k].circle?` data-c="${cols[k].circle}"`:''}>${f(v)}</td>`:'<td class="z">–</td>').join('')+`<td class="tt" data-l="${sel?'Total':'Grand Total'}">${f(r.t)}</td></tr>`).join('')+'</tbody>';
+  +ex.map(e=>`<th class="xh">${e[0]}</th>`).join('')+`<th class="tt">${sel?'Total · '+sel+' Circle':'Grand Total'}</th></tr></thead><tbody>`
+  +rows.map(r=>`<tr><td class="fx${isLow(r.j,all.reduce((s,x)=>s+V(x,r.j),0))?' low':''}">${D.items[r.j]}<small>${D.units[r.j]}</small></td>`+r.v.map((v,k)=>v?`<td data-l="${cols[k].label}"${cols[k].circle?` data-c="${cols[k].circle}"`:''}>${f(v)}</td>`:'<td class="z">–</td>').join('')+ex.map(e=>`<td class="xc${e[0]==='Short by'?' sb':''}" data-l="${e[0]}">${f(e[1](r.j))}</td>`).join('')+`<td class="tt" data-l="${sel?'Total':'Grand Total'}">${f(r.t)}</td></tr>`).join('')+'</tbody>';
  $('cs').innerHTML='<option value="">All circles</option>'+Object.keys(cm).map(n=>`<option value="${n}"${n===sel?' selected':''}>${n} Circle</option>`).join('');
 }
 $('tb').onclick=e=>{
