@@ -49,6 +49,9 @@ small,.mut{color:var(--mut)}table{width:100%;border-collapse:collapse}td,th{padd
 <input type="file" id="file" accept=".xlsx,.xlsm" hidden><div class="msg" id="m5"></div>
 <p class="mut" style="margin-bottom:0"><small>The Excel file is read inside your browser. Only the encrypted result is sent to GitHub; the workbook itself is never stored online.</small></p></div>
 
+<div class="c" data-p="data" style="display:none"><h3>Download all data</h3>
+<p class="mut" style="margin-top:0">Downloads the currently published Stock, ERDA (Under Testing) and RDSS data as one Excel file (plus a Summary sheet with one month consumption and shortage).</p>
+<div class="row"><button id="dlx">⬇ Download Excel</button></div><div class="msg" id="m7"></div></div>
 <div class="c" data-p="set" style="display:none"><h3>Site address for viewers</h3><div class="cred" id="url"></div>
 <div class="row"><button class="g s" id="cu">📋 Copy</button></div></div>
 <div class="c" data-p="set" style="display:none"><h3>Change admin password</h3>
@@ -147,6 +150,57 @@ async function up(f){if(!f)return;if(!/\.xls[xm]$/i.test(f.name))return say('m5'
  }catch(e){say('m5','❌ '+e.message,'bad')}}
 $('drop').onclick=()=>$('file').click();$('file').onchange=e=>{up(e.target.files[0]);e.target.value=''};
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};$('drop').ondragleave=()=>$('drop').classList.remove('on');$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');up(e.dataTransfer.files[0])};
+// ---------- Download everything (Stock + ERDA + RDSS + Summary) as one Excel file; no library needed ----------
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zipStore(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const f of files){const nm=te.encode(f.name),d=f.data,crc=crc32(d);
+  const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,0,true);lh.setUint16(12,0x5821,true);lh.setUint32(14,crc,true);lh.setUint32(18,d.length,true);lh.setUint32(22,d.length,true);lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+  parts.push(new Uint8Array(lh.buffer),nm,d);
+  const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,0,true);ch.setUint16(14,0x5821,true);ch.setUint32(16,crc,true);ch.setUint32(20,d.length,true);ch.setUint32(24,d.length,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+  cen.push(new Uint8Array(ch.buffer),nm);off+=30+nm.length+d.length}
+ let cs=0;cen.forEach(x=>cs+=x.length);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+const xEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+const xCol=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+// cell = value or [value, styleIndex]; styles: 1 header, 2 group, 3 total row, 4 shortage text, 5 shortage number (bold red), 6 bold
+function sheetXml(rows,o){o=o||{};let x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+ x+='<sheetViews><sheetView workbookViewId="0"'+(o.tab?' tabSelected="1"':'')+'>'+(o.freeze?`<pane xSplit="${o.freeze[0]}" ySplit="${o.freeze[1]}" topLeftCell="${xCol(o.freeze[0])}${o.freeze[1]+1}" activePane="bottomRight" state="frozen"/>`:'')+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+ if(o.widths)x+='<cols>'+o.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
+ x+='<sheetData>'+rows.map((r,ri)=>`<row r="${ri+1}"${o.heights&&o.heights[ri]?` ht="${o.heights[ri]}" customHeight="1"`:''}>`+r.map((c,ci)=>{if(c===null||c===undefined||c==='')return'';let v=c,s=0;if(Array.isArray(c)){v=c[0];s=c[1]}
+  const ref=xCol(ci)+(ri+1);if(v===null||v===undefined||v==='')return s?`<c r="${ref}" s="${s}"/>`:'';
+  return typeof v==='number'?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xEsc(v)}</t></is></c>`}).join('')+'</row>').join('')+'</sheetData>';
+ if(o.merges&&o.merges.length)x+=`<mergeCells count="${o.merges.length}">`+o.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')+'</mergeCells>';
+ return x+'</worksheet>'}
+const STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/></font></fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD0146A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFBE7F0"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE2E2"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FFD0146A"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="3" fillId="4" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+function buildXlsx(D){
+ const gnames=Object.keys(D.groups).filter(g=>g!=='All Items'),used=new Set(),G=[];
+ gnames.forEach(g=>{const ix=D.groups[g].filter(j=>!used.has(j));ix.forEach(j=>used.add(j));if(ix.length)G.push([g,ix])});
+ const rest=D.items.map((_,j)=>j).filter(j=>!used.has(j));if(rest.length)G.push(['Other (not in Corp sheet)',rest]);
+ const order=G.flatMap(g=>g[1]),SN={Stock:'Stock',ERDA:'ERDA (Under Testing)',RDSS:'RDSS'},sheets=[];
+ for(const k of ['Stock','ERDA','RDSS']){
+  const r1=[['Circle',1],['Division / Store',1]],r2=[['',1],['',1]],r3=[['',1],['',1]],merges=['A1:A3','B1:B3'];let c=2;
+  G.forEach(([g,ix])=>{r1.push([g,2]);for(let i=1;i<ix.length;i++)r1.push(['',2]);if(ix.length>1)merges.push(xCol(c)+'1:'+xCol(c+ix.length-1)+'1');c+=ix.length;ix.forEach(j=>{r2.push([D.items[j],1]);r3.push([D.units[j],1])})});
+  const data=D.src[k].map(r=>[r[0],r[1],...order.map(j=>r[2+j])]);
+  const tot=['Total','',...order.map((j,i)=>Math.round(D.src[k].reduce((s,r)=>s+r[2+j],0)*100)/100)].map(v=>[v,3]);
+  sheets.push([SN[k],sheetXml([r1,r2,r3,...data,tot],{freeze:[2,3],merges,heights:{1:36,2:48},widths:[18,34,...order.map(()=>13)],tab:k==='Stock'})])}
+ const hd=['Group','Item','Unit','Stock','ERDA (Under Testing)','RDSS','One Month Consumption','Short by (Stock)'].map(v=>[v,1]),sm=[hd];
+ G.forEach(([g,ix])=>ix.forEach(j=>{const t=k=>Math.round(D.src[k].reduce((s,r)=>s+r[2+j],0)*100)/100,st=t('Stock'),cn=(D.cons&&D.cons[j])||0,low=cn>0&&st<cn;
+  sm.push([[g,low?4:0],[D.items[j],low?4:0],[D.units[j],low?4:0],[st,low?4:0],[t('ERDA'),low?4:0],[t('RDSS'),low?4:0],[cn||'',low?4:0],[low?Math.round((cn-st)*100)/100:'',low?5:0]])}));
+ sheets.push(['Summary',sheetXml(sm,{freeze:[2,1],heights:{1:34},widths:[24,40,10,14,14,14,16,14]})]);
+ const te=new TextEncoder(),F=[],add=(n,s)=>F.push({name:n,data:te.encode(s)});
+ add('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>');
+ add('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+ add('xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheets.map((s,i)=>`<sheet name="${xEsc(s[0])}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>');
+ add('xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+ add('xl/styles.xml',STYLES);sheets.forEach((s,i)=>add(`xl/worksheets/sheet${i+1}.xml`,s[1]));
+ return zipStore(F)}
+function downloadExcel(D,LBL){try{const m=/as on\s+(.+)$/i.exec(LBL||''),d=(m?m[1]:new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'}).replace(/ /g,'-')).replace(/[^\w.-]+/g,'-');
+ const a=document.createElement('a');a.href=URL.createObjectURL(buildXlsx(D));a.download='PGVCL_Stock_'+d+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+ catch(e){alert('Could not create the Excel file: '+e.message)}}
+
+$('dlx').onclick=async()=>{$('dlx').disabled=true;try{say('m7','Preparing the file…');const d=await getFile('data.enc.json');if(!d)throw new Error('No data has been published yet.');
+ const p=await SD.unsealJSON(kRaw(),d);downloadExcel(p.data,p.label);say('m7','✅ Downloaded: '+p.label,'ok')}catch(e){say('m7','❌ '+e.message,'bad')}$('dlx').disabled=false};
 // ---------- settings / tabs ----------
 $('chg').onclick=async()=>{const a=$('cp1').value;try{if(!strong(a,12))throw new Error('At least 12 characters.');if(a!==$('cp2').value)throw new Error('Passwords do not match.');
  await saveVault(a,SD.rnd(16));window._apw=a;$('cp1').value=$('cp2').value='';say('m6','✅ Admin password changed.','ok')}catch(e){say('m6',e.message,'bad')}};
